@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+.pytest_cache/
+.env
+.env.*
+!.env.example
+logs/
+*.log
+*.tmp
+attachments/*
+!attachments/.gitkeep
+data/*.json
+data/parsers/*
+!data/parsers/.gitkeep
+data/history/*
+!data/history/.gitkeep
+data/outputs/
+data/locks/
+data/transcripts/
+data/index/
+data/models/

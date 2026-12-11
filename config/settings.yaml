@@ -1,0 +1,79 @@
+paths:
+  data_dir: data            # env override: SITE_MONITOR_DATA_DIR
+  attachments_dir: attachments
+  skills_dir: config/skills
+
+llm:
+  request_timeout_seconds: 60
+  sdk_max_retries: 2
+
+agents:
+  router:       {model: claude-haiku-5-5,  effort: low,  max_tokens: 1024, max_retries: 2}
+  db_agent:     {model: claude-sonnet-5-5, effort: low,  max_tokens: 4096, max_graph_steps: 15}
+  parser_agent: {model: claude-opus-5-5,   effort: medium, max_tokens: 32000, max_attempts: 3, max_graph_steps: 30, max_tokens_per_job: 400000, timeout_seconds: 300, max_user_questions: 3, max_repairs_per_monitor_per_day: 2,
+                 output_chunk_tokens: 1000, save_transcripts: true, keep_transcripts: 20}
+  summarizer:   {model: claude-haiku-5-5,  effort: low,  max_tokens: 2048, max_input_records: 100}
+
+scraping:
+  request_timeout_seconds: 15
+  max_pages_per_run: 50
+  max_response_size_mb: 10
+  max_redirects: 5
+  max_concurrent_jobs: 3      # monitors run at once by the scheduler
+  max_concurrent_requests: 4  # pages fetched at once within one run
+  per_host_delay_seconds: 1.0 # minimum gap between requests to the same host
+  max_offsite_depth: 2        # links a crawl may follow beyond the parser's own site
+  delay_jitter: 0.3           # +/- fraction of random variation on the per-host delay (0 = off)
+  tls_impersonate: chrome     # http mode sends a Chrome-like TLS fingerprint (curl_cffi); none = plain httpx
+  proxy: ""                   # optional proxy URL for http and browser fetches, e.g. http://user:pass@host:port
+  block_cooldown_minutes: 30  # after a block page, don't hit that host again for this long during builds
+
+sandbox:
+  backend: container
+  runtime: auto             # podman or docker, whichever is found
+  parse_image: site-monitor-parse      # built from sandbox/parse.Dockerfile; runs parser code, no network
+  browser_image: site-monitor-browser  # built from sandbox/browser.Dockerfile; discovery and browser fetches
+  browser_engine: rebrowser            # rebrowser (rebrowser-playwright) or zendriver
+  browser_timeout_seconds: 90
+  browser_channel: chrome              # chrome (real Chrome, if installed in the image) or chromium
+  browser_memory_mb: 1536
+  browser_pids_limit: 512               # Chrome runs many processes; 64 is too few for it to start
+  screenshot_scale: 0.65               # inspect_page screenshots (when asked for): fraction of the 1366x900 viewport
+  network: none                        # for the parse image
+  memory_mb: 512
+  cpus: 1
+  pids_limit: 64
+  timeout_seconds: 60
+
+storage:
+  max_document_size_mb: 10
+  max_notes_per_record: 50  # superseded notes count toward the cap
+  max_note_chars: 500
+  lock_timeout_seconds: 10  # wait this long for data/.lock before failing
+  lock_stale_seconds: 120   # a lock older than this is treated as left over by a crashed process
+  keep_runs: 100            # per monitor, or per parser for one-off runs
+  keep_snapshots: 10        # per monitor; change events are always kept
+  keep_traces: 500          # usage traces (time and tokens per step) in data/usage.json
+  max_trace_events: 200     # model calls and tool calls listed per trace (usage --detail)
+
+scheduler:
+  timezone: UTC             # IANA name, e.g. America/New_York; applies to every schedule
+  default_schedule: {cron: "0 9 * * *", text: "daily at 9:00"}   # used when a monitor request gives no schedule
+
+# search over collected data (items ever seen, notes, run summaries) for the DB agent; documents are read whole, not indexed
+retrieval:
+  embeddings: true          # false: keyword (BM25) search only
+  model: BAAI/bge-small-en-v1.5   # local fastembed model (~67 MB), downloaded on first use
+  model_cache: data/models  # relative to the project root; gitignored
+  item_chars: 2000          # text kept per item
+  min_similarity: 0.55      # cosine below this is no match (bge-small scores unrelated text 0.35-0.53, related 0.6+)
+  max_hits: 20
+  sync_after_runs: true     # index a monitor's items right after each successful run (before old snapshots are pruned)
+
+# USD per million tokens, for cost estimates in usage traces (data/usage.json, --debug, `site-monitor usage`).
+# Anthropic first-party rates as of 2026-11; check the pricing page and update when they change. cache_write is the 5-minute cache (1.25x input).
+# Haiku 5.5: rates for prompts up to 100K tokens (longer prompts cost more; not modelled).
+pricing:
+  claude-opus-5-5:   {input: 4.00, cache_write: 5.00,  cache_read: 0.20, output: 20.00}
+  claude-sonnet-5-5: {input: 2.00, cache_write: 2.50,  cache_read: 0.10, output: 10.00}
+  claude-haiku-5-5:  {input: 0.10, cache_write: 0.125, cache_read: 0.01, output: 0.50}

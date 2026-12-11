@@ -1,0 +1,40 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "site-monitor"
+version = "0.1.0"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "anthropic>=2.5",
+    "croniter>=7.0",
+    "curl_cffi>=0.17",
+    "httpx>=0.28",
+    "langgraph>=1.2",
+    "lxml>=5",
+    "pydantic>=2.14",
+    "fastembed>=0.9",  # local embeddings for search (model downloaded on first use)
+    "mcp>=2.3",  # MCP server for external clients (site-monitor mcp)
+    "pyyaml>=6.0",
+    "python-dotenv>=1.2",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=9.2"]
+
+[project.scripts]
+site-monitor = "site_monitor.main:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-m 'not live and not container and not model'"
+markers = ["live: calls the real Anthropic API (run with: pytest -m live)", "container: needs podman or docker; builds and runs the sandbox images (run with: pytest -m container)",
+           "live_site: depends on a real website; a failure may be the site, not our code",
+           "model: loads the real local embedding model (fastembed; downloads it on first use)"]
+filterwarnings = ["ignore::DeprecationWarning:langsmith.*"]
+

@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "site-monitor": {
+      "command": ".venv/bin/python",
+      "args": ["-m", "site_monitor.mcp_server"]
+    }
+  }
+}
